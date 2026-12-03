@@ -1,0 +1,44 @@
+# Example settings for canopy_pipeline.py. Distances are metres and areas are square metres.
+# Relative paths below are resolved from the CityModeller project folder.
+
+canopies: null                                # Optional polygon input; null uses the Boverket rasters below.
+boverket_coverage: '/Users/alizad/OneDrive - KTH/id3s/data/Trädtackning/Binära/tradtackning_binar3m_Stockholms.tif'  # Boverket canopy coverage pixels.
+boverket_height: '/Users/alizad/OneDrive - KTH/id3s/data/Trädtackning/Kontinuerliga/tradhojd_dm_Stockholms.tif'  # Boverket tree height, in decimetres.
+building_uuids:                           # All 34 building UUIDs from the existing 34-building selection.
+  - 9952c757-6070-4f87-acd6-b546af8dcbae
+  - 14765cf2-f7c2-4b3a-a55f-f7e5f46a1bca
+
+buildings_footprint: '/Users/alizad/OneDrive - KTH/id3s/data/KTH_CityPlanner_Stockholm/cpFootprints.geojson'  # Building footprints with UUIDs.
+output_dir: outputs/canopy_boverket_34_buildings_result  # Folder for final, intermediate, and per-building GeoJSON files.
+
+metric_crs: EPSG:3006                  # Projected CRS for distance and area calculations; EPSG:3006 is SWEREF 99 TM.
+canopy_crs: null                       # Raster input declares its own EPSG:3006 CRS; only set this for GeoJSON input.
+building_crs: EPSG:4326                # CRS of the building GeoJSON; the current City Planner file uses longitude and latitude.
+
+canopy_id_field: canopy_id             # Canopy property containing the UUID4 identifier; legacy tree_id input remains readable.
+building_id_field: 50A_UUID            # Building property containing the UUID used by CityModeller and MUBES.
+height_field: tree_height_m            # Canopy property containing height above ground or absolute top elevation.
+ground_field: ground_elevation_m       # Canopy property containing the ground elevation beneath the canopy.
+height_mode: above_ground              # Use above_ground for ground + height; use absolute_top when height already is top elevation.
+
+search_distance_m: 50.0                # Maximum distance between a building and a canopy for linking them.
+building_clearance_m: 1.0              # Remove canopy coverage inside buildings and within 1 m of their footprint boundaries.
+search_from: boundary                  # Use boundary for the outline; use footprint for the complete building area.
+minimum_area_m2: 5.0                   # Discard individual canopy polygon parts smaller than this area.
+
+height_difference_m: 2.0               # Maximum height range allowed when merging overlapping canopies.
+simplify_tolerance_m: 1.0              # Start by removing boundary detail smaller than about 1 m; if area or shape changes by over 10%, retry with 0.5 m, 0.25 m, etc.
+max_area_change_fraction: 0.10         # Maximum simplification change; 0.10 means 10 percent.
+tolerance_reduction: 0.5               # Retry factor; 1.0 m becomes 0.5 m and then 0.25 m.
+simplify_attempts: 12                  # Maximum retries before retaining the original polygon.
+area_epsilon_m2: 0.0000001             # Tiny numerical area tolerance; this is not a canopy-size threshold.
+
+fallback_height_m: 10.0                # Height used when canopy height is missing; affected features are flagged.
+fallback_ground_m: 0.0                 # Boverket has no ground elevation: Z is tree height above local ground, not absolute elevation.
+
+canopy_vertical_reference: unknown     # Canopy vertical datum; keep unknown until the source datum is confirmed.
+building_vertical_reference: unknown   # Building vertical datum; keep unknown until the CMP/MUBES datum is confirmed.
+elevation_alignment: unverified        # Keep unverified until canopy and building elevations are independently aligned.
+
+generate_by_building: false             # true writes one final GeoJSON per building in by_building/; false skips that folder.
+export_empty_buildings: false          # When generate_by_building is true: true creates empty GeoJSONs; false lists unmatched buildings only in report.json.

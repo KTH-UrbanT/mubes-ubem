@@ -17,8 +17,7 @@ import utilities.ProbGenerator as ProbGenerator
 import numpy as np
 import math
 import copy
-from shapely import wkt
-from shapely.affinity import scale
+import retrofit.RetrofitGeneralFunctions as RF
 
 import matplotlib.pyplot as plt
 #this class defines the building characteristics regarding available data in the geojson file
@@ -206,7 +205,7 @@ class Building:
 
         # self.perimeter = prem #Todo delete it later
         self.AddExtraShade(extraShade)
-        self.Materials = config['3_SIM']['BaseMaterial']
+        self.Materials = config['3_SIM']['BaseMaterial'] if not self.RetrofitInfo['RetrofitCase'] else RF.RetrofitMaterials(self.RetrofitInfo)
         self.InternalMass = config['3_SIM']['InternalMass']
         self.MakeRelativeCoord(roundfactor = 4)# we need to convert into local coordinate in order to compute adjacencies with more precision than keeping thousand of km for x and y
         if not PlotOnly:
@@ -233,11 +232,6 @@ class Building:
             #we define the internal load only if it's not for making picture
             self.IntLoad = self.getIntLoad(MainPath,LogFile,DebugMode)
             self.DHWInfos = self.getExtraEnergy(ExEn, MainPath)
-        if self.RetrofitInfo['RetrofitCase']:
-            RetrofitConfig = setConfig.read_yaml(os.path.join(SimDir, 'RetrofitConfig.yml'))
-            self.BaseMaterial_RetrofitCase = RetrofitConfig['1_SIM']['BaseMaterial']
-        else:
-            self.BaseMaterial_RetrofitCase = {}
 
 
             #if there are no cooling comsumption, lets considerer a set point at 50deg max

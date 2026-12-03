@@ -10,6 +10,7 @@ import core.CaseBuilder_OAT as CB_OAT
 import core.setConfig as setConfig
 import calibration.CalibUtilities as CalibUtil
 import eplus.EnergyManagementSystem as EnergyManagementSystem
+import retrofit.RetrofitGeneralFunctions as RF
 import shutil
 import multiprocessing as mp
 import yaml, sys, os, copy
@@ -17,8 +18,10 @@ import time
 import threading
 import builtins
 import logging
-logging.disable(logging.CRITICAL)
+from rich.console import Console
 
+console = Console(force_terminal=True, color_system="truecolor")
+logging.disable(logging.CRITICAL)
 
 # #add the required path for geomeppy special branch
 path2addgeom = 'C:\\Users\\xf245257\\Documents\\Faure\\prgm_python\\geomeppy'
@@ -58,6 +61,13 @@ def _make_guarded_print(lock, state):
                 state['active'] = False
             _original_print(*args, **kwargs)
     return _guarded_print
+
+
+def _console_output(method, *args, **kwargs):
+    # Render first, then write through the timer's existing shared print guard.
+    with console.capture() as captured:
+        getattr(console, method)(*args, **kwargs)
+    builtins.print(captured.get(), end='')
 
 
 def _pool_worker_init(lock, state):
@@ -130,7 +140,7 @@ def mubes_run(CaseChoices, config, SepThreads, Pool2Launch, MultipleFiles, Retro
             if MultipleFiles: #todo check what multiplefile is
                 MultipleFileName = MultipleFiles[MultipleFileidx]
                 MultipleFileidx += 1
-            if CaseChoices['Verbose']: print('[Prep. phase] '+Case['TotBld_and_Origin'])
+            if CaseChoices['Verbose']: _console_output("print", f"[bold cyan][Prep. phase][/bold cyan] " f"{Case['TotBld_and_Origin']}")
         keypath = Case['keypath']
         pythonpath = keypath['pythonpath']
         nbBuild = Case['BuildNum2Launch'] #this will be used in case the file has to be read again (launched through prompt cmd)
@@ -159,18 +169,24 @@ def mubes_run(CaseChoices, config, SepThreads, Pool2Launch, MultipleFiles, Retro
                 else:
                     LocalConfigFile['2_CASE']['1_SimChoices']['BldID'] = CaseChoices['BldID']
                 if CaseChoices['VarName2Change']:
-                    if CaseChoices['Verbose']: print('[Info] It seems that at least one parameter is to be changed but only one simulation is asked. Parameter default values will be used. ')
+                    # _console_output("print", "[green]✓ Building geometry loaded[/green]")
+                    # _console_output("print", "[green]✓ Weather data validated[/green]")
+                    # _console_output("print", "[yellow]⚠ Missing occupancy data[/yellow]")
+                    # _console_output("print", "[red]✗ Simulation failed[/red]")
+                    if CaseChoices['Verbose']: _console_output("print", "[yellow]⚠ [Info] It seems that at least one parameter is to be changed but only one simulation is asked. Parameter default values will be used.[/yellow]")
                 CaseChoices['VarName2Change'] = []
             with open(os.path.join(SimDir,'ConfigFile.yml'), 'w') as file:
                 documents = yaml.dump(LocalConfigFile, file)
         if Pool2Retrofit:
             LocalRetConfig = copy.deepcopy(RetrofitConfig)
             with open(os.path.join(SimDir,'RetrofitConfig.yml'), 'w') as file:
-                documents = yaml.dump(LocalRetConfig, file)
+                documents = yaml.dump(LocalRetConfig, file) #Todo document is not used?
 
         #lets check if there are several simulations for one building or not
         if CaseChoices['NbRuns'] > 1 and not CaseChoices['MakePlotsOnly']:
-            if idx == 0 and CaseChoices['Verbose']: print('Idf input files under process...')
+            if idx == 0 and CaseChoices['Verbose']: _console_output("print", "[bold cyan][Prep. phase][/bold cyan] " 
+                                                                  "Processing [bold green]IDF input files[/bold green]...")
+
             Finished = False
             idx_offset = 0 #this offset is used for calibration purposes to extend the amount of needed file to launch
             NbRun = CaseChoices['NbRuns']
@@ -282,6 +298,7 @@ def mubes_run(CaseChoices, config, SepThreads, Pool2Launch, MultipleFiles, Retro
             GrlFct.CleanUpLogFiles(file['SimDir'])
     elif not SepThreads and not CaseChoices['CreateFMU'] and File2Launch[0]:
         CurrentSimDir = ''
+
         for ListKey in File2Launch:
             #lets launch the idf file creation process using the listed created above
             if MultipleFiles:
@@ -289,9 +306,13 @@ def mubes_run(CaseChoices, config, SepThreads, Pool2Launch, MultipleFiles, Retro
                 if CurrentSimDir != File2Launch[ListKey][0]['SimDir']:
                     if CaseChoices['Verbose']: print('Idf input files under process using '+
                                                      os.path.basename(File2Launch[ListKey][0]['SimDir']))
-            if not MultipleFiles and CaseChoices['Verbose']: print('Idf input files under process...')
+            if not MultipleFiles and CaseChoices['Verbose']:
+                _console_output("rule", "[bold cyan]Model Generation Phase", style="cyan")
+                _console_output("print", "[bold cyan][Modeling phase][/bold cyan] "
+                              "Processing IDF input files...")
             CurrentSimDir = File2Launch[ListKey][0]['SimDir']
             pool = _make_pool(nbcpu)
+
             for nbBuild in File2Launch[ListKey]:
                 pool.apply_async(CB_OAT.LaunchOAT, args=(CaseChoices,CurrentSimDir,nbBuild['keypath'],nbBuild['nbBuild'], nbBuild['Retrofit_Info'], [1],0,pythonpath))
                 # CB_OAT.LaunchOAT(CaseChoices, CurrentSimDir, nbBuild['keypath'], nbBuild['nbBuild'], nbBuild['Ret'], [1], 0, pythonpath)
@@ -301,6 +322,7 @@ def mubes_run(CaseChoices, config, SepThreads, Pool2Launch, MultipleFiles, Retro
             os.chdir(CurrentPath)
             GrlFct.CleanUpLogFiles(CurrentSimDir)
             # lets create the pool and launch the simulations
+            _console_output("rule", "[bold cyan]Simulation Phase", style="cyan")
             if CaseChoices['Verbose']: print(
                         'Simulations under process for ' + os.path.basename(CurrentSimDir))
             file2run = LaunchSim.initiateprocess(CurrentSimDir)
@@ -322,6 +344,8 @@ def mubes_run(CaseChoices, config, SepThreads, Pool2Launch, MultipleFiles, Retro
                 CB_OAT.LaunchOAT(CaseChoices,SimDir,nbBuild['keypath'],nbBuild['nbBuild'],nbBuild['Retrofit_Info'], [1],0, pythonpath)
     if not File2Launch[0] and CaseChoices['Verbose'] and CaseChoices['NbRuns']==1:  print('[Info] All asked simulations are already done and results available...refreshfolder to remove those')
     if CaseChoices['Verbose']: print('[Process Finished] runMUBES.py ended successfully')
+
+
     # HPutils.HeatPumpHeat2Elec(SimDir)
     # if config['2_CASE']['1_SimChoices']['OutputVisual']:
     #     app = Visualization.Visualization(CurrentSimDir)
@@ -371,50 +395,7 @@ if __name__ == '__main__':
     timer_start, timer_stop, timer_thread, timer_manager = _start_elapsed_timer()
     try:
         if Pool2Retrofit:
-
-            from itertools import combinations
-
-            RequestedECMs = RetrofitConfig['0_RetrofitChoice']['ECM']['ECM_to_Implement']
-            ValidECMs = {'window': 'Window','wall': 'Wall','roof': 'Roof','heatrecovery': 'HeatRecovery','setpoint': 'SetPoint',}
-            SelectedECMs = []
-
-            for ecm in RequestedECMs:
-                normalized = ecm.strip().lower() if isinstance(ecm, str) else ''
-                canonical = ValidECMs.get(normalized)
-
-                if canonical is None:
-                    print(f"[Retrofit Warning] Skipping unknown ECM: {ecm!r}")
-                    continue
-
-                if canonical not in SelectedECMs:
-                    SelectedECMs.append(canonical)
-
-            if RequestedECMs and not SelectedECMs:
-                print("[Retrofit Info] No valid ECMs selected. Skipping retrofit simulations.")
-                sys.exit(0)
-
-            ECM_Combo = []
-            for r in range(1, len(SelectedECMs) + 1):
-                for combo in combinations(SelectedECMs, r):
-                    ECM_Combo.append(['_'.join(combo)])
-            if len(ECM_Combo) == 0:
-                ECM_Combo.append(['Base'])
-            for ecm in ECM_Combo:
-                if ecm[0] == 'Base':
-                    pass
-                # elif ecm[0] != 'Window_Wall_HeatRecovery':
-                #     continue
-                else:
-                    for idx, _ in enumerate(Pool2Launch):
-                        if Pool2Launch[idx]['Retrofit_Info']['RetrofitCase']:
-                            try:
-                                Pool2Launch[idx]['Retrofit_Info']['RetrofitOptions']['ECMs'] = ecm[0].split('_')
-                            except:
-                                Pool2Launch[idx]['Retrofit_Info']['RetrofitOptions']['ECMs'] = ecm
-
-                config['2_CASE']['0_GrlChoices']['CaseName'] = 'Retrofit_' + ecm[0]
-                CaseChoices['CaseName'] = 'Retrofit_' + ecm[0]
-                mubes_run(CaseChoices, config, SepThreads, Pool2Launch, MultipleFiles, RetrofitConfig, Pool2Retrofit)
+            RF.ScenarioHandler(config, RetrofitConfig, Pool2Launch, Pool2Retrofit,CaseChoices, SepThreads, MultipleFiles, mubes_run)
         else:
             mubes_run(CaseChoices, config, SepThreads, Pool2Launch, MultipleFiles, RetrofitConfig, Pool2Retrofit)
     finally:

@@ -171,7 +171,7 @@ def LaunchProcess(SimDir, Retrofit_Info, FirstRun,TotNbRun,currentRun,keyPath,nb
     # lets assign the material and finalize the envelope definition
     try:
         # start = time.time()
-        GrlFct.setEnvelopeLevel(idf, building, Retrofit_Info)
+        GrlFct.setEnvelopeLevel(idf, building)
         #it's time to catch all the surface name facing outside
         allSurf = idf.getsurfaces()+idf.getsubsurfaces()
         for surf in allSurf:

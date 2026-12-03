@@ -1,7 +1,7 @@
-  #This files provides the Energy Conservation Measures settings
+#This files provides the Energy Conservation Measures settings
 0_RetrofitChoice:                                                                                               # Retrofit measures, target buildings, and construction-year lookup tables.
     ECM:                                                                                                        # Selection of energy conservation measures.
-        ECM_to_Implement: []                                                                                    # [List[str]] Selected measures, e.g. Window, Wall, Roof, HeatRecovery, SetPoint; [] selects none.
+        ECM_to_Implement: ['Window']                                                                                    # [List[str]] Selected measures, e.g. Window, Wall, Roof, HeatRecovery, SetPoint; [] selects none.
     Base_Case:                                                                                                  # Baseline envelope properties; year keys select the latest threshold not exceeding construction year.
       BuildID: []                                                                                               # [List] Building IDs to retrofit; [] uses all buildings selected in the main configuration.
       WWR: {'0': 0.15, '1939': 0.15, '1960': 0.15, '1970': 0.2, '1976': 0.25, '1985': 0.25, '2000': 0.25}       # [Dict] Construction-year thresholds -> window-to-wall area ratio (0-1).

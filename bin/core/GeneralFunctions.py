@@ -18,6 +18,9 @@ import pickle
 import pyproj
 import numpy as np
 import json
+from rich.console import Console
+from rich.panel import Panel
+console = Console(force_terminal=True, color_system="truecolor")
 
 def appendBuildCase(SimDir, StudiedCase, Retrofit_Info, keypath,nbcase,DataBaseInput,MainPath,LogFile,PlotOnly = False, DebugMode = False):
     StudiedCase.addBuilding(SimDir, 'Building'+str(nbcase), Retrofit_Info, DataBaseInput,nbcase,MainPath,keypath,LogFile,PlotOnly, DebugMode)
@@ -39,12 +42,12 @@ def setBuildingLevel(idf,building,LogFile,CorePerim = False,FloorZoning = False,
     #this is the function that requires the longest time
     GeomScripts.createBuilding(LogFile,idf,building, perim = CorePerim,FloorZoning = FloorZoning,ForPlots=ForPlots,DebugMode = DebugMode)
 
-def setEnvelopeLevel(idf,building, Retrofit_Info):
+def setEnvelopeLevel(idf,building):
     ######################################################################################
     #Envelope Level (within the building level)
     ######################################################################################
     #the other geometric element are thus here
-    GeomScripts.createRapidGeomElem(idf, building, Retrofit_Info)
+    GeomScripts.createRapidGeomElem(idf, building)
 
 def setZoneLevel(idf,building,FloorZoning = False):
     ######################################################################################
@@ -113,7 +116,10 @@ def getShadowingFile(BuildingFilePath,CoordSys):
         msg = '[Prep. Info] Geojson shadowing walls file found'
         Shadingsfile = MUBES_pygeoj.load(GeJsonFile)
         Shadingsfile = checkRefCoordinates(Shadingsfile,CoordSys)
-    print(msg)
+
+    console.print(
+        msg.replace("[Prep. Info]", "[bold cyan][Prep. Info][/bold cyan]", 1)
+    )
     return Shadingsfile
 
 def ListAvailableFiles(keyPath):
@@ -243,7 +249,8 @@ def CreateSimDir(CurrentPath,DestinationPath,CaseName,SepThreads,nbBuild,idx,Mul
     elif idx == 0 and Refresh:
         shutil.rmtree(SimDir)
         os.mkdir(SimDir)
-        if Verbose: print('[Prep. phase] '+CaseName + ' folder is emptied')
+        if Verbose: console.print(f"[bold cyan][Prep. phase][/bold cyan] "
+                                  f"[bold green]{CaseName}[/bold green] folder is emptied.")
     if SepThreads: #TODO thhepreads
         SimDir = os.path.join(SimDir, 'Build_' + str(nbBuild))
         if not os.path.exists(SimDir):
@@ -644,6 +651,7 @@ def MakePlot0nly(File2Launch, CaseChoices, pythonpath, CurrentPath):
         offset += file_idx
         os.chdir(CurrentPath)
         CleanUpLogFiles(file['SimDir'])
+
 
 if __name__ == '__main__' :
     print('GeneralFunctions.py')

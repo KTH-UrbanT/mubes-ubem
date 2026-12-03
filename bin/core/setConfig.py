@@ -10,6 +10,9 @@ import core.GeneralFunctions as GrlFct
 import building_geometry.GeomUtilities as GeomUtilities
 import building_geometry.BuildingObject as BldFct
 import retrofit.RetrofitGeneralFunctions as RetrofitGenFunc
+from rich.console import Console
+from rich.panel import Panel
+console = Console(force_terminal=True, color_system="truecolor")
 
 if 'bin' in os.getcwd():
     sys.path.append(os.getcwd()[:os.getcwd().find('bin')])
@@ -220,13 +223,21 @@ def grabBuildingsId(IdsFile):
     return BldIds
 
 def getConfig(localDir, App = ''):
+    console.print(Panel("Massive Area Urban Building Energy Simulator", style="bold cyan", subtitle="[dim]by Oden Lab at KTH[/dim]", subtitle_align="right"))
+    console.print("[green]● MUBES Engine Starting...[/green]")
+    console.rule("[bold cyan]Preparation Phase", style="cyan")
     defaultConfigPath = os.path.join(os.path.dirname(os.getcwd()), 'default', 'config')
     if App == 'Shadowing':
         ConfigFromArg, Case2Launch, ShadeLim = Read_Arguments(App = App)
     else:
         ConfigFromArg, Case2Launch = Read_Arguments(App = App)
-        print('[Prep. Info] Config from command-line arguments: ',ConfigFromArg)
-        print('[Prep. Info] Given case name: ', Case2Launch)
+        console.print(
+            f"[bold cyan][Prep. Info][/bold cyan] "
+            f"Config from command-line arguments: [green]{ConfigFromArg}[/green]")
+
+        console.print(
+            f"[bold cyan][Prep. Info][/bold cyan] "
+            f"Given case name: [green]{Case2Launch}[/green]")
     #first the default yml file is read to define the config dictionnary as well as the corresponding unit
     config = read_yaml(os.path.join(defaultConfigPath,'DefaultConfig.yml'))
     #lets get the environment variable and try if there is a new made one
@@ -407,7 +418,8 @@ def getConfig(localDir, App = ''):
     for key in Key2Aggregate:
         for subkey in config['2_CASE'][key]:
             CaseChoices[subkey] = config['2_CASE'][key][subkey]
-    if CaseChoices['Verbose']: print('[OK] Input config. info checked and valid.')
+    if CaseChoices['Verbose']: console.print(f"[bold cyan][Config Info][/bold cyan]" f" Input config and info checked and valid.")
+
     if 'See ListOfBuiling_Ids.txt for list of IDs' in CaseChoices['BldID']:
         CaseChoices['BldID'] = []
     epluspath = config['0_APP']['PATH_TO_ENERGYPLUS']
@@ -481,10 +493,14 @@ def CreatePool2Launch(BldIDs,GlobKey,IDKeys,PassBldObject,RefBuildNum,RefDist,Co
     NewUUIDList = []
     AllBldIDs = []
     for nbfile,keyPath in enumerate(GlobKey):
-        print('[Prep. Info] Reading GeoJson file...' )
+        console.print(
+            f"[bold cyan][Prep. Info][/bold cyan] "
+            f" Reading GeoJson file...")
         try : DataBaseInput = GrlFct.ReadGeoJsonFile(keyPath,CoordSys,toBuildPool = True if not PassBldObject else False)
         except:
-            print('[Error] This input file failed to be loaded : '+str(keyPath['Buildingsfile']))
+            console.print(
+                f"[bold red]✗ [Error][/bold red] "
+                f"This input file failed to be loaded: [yellow]{keyPath['Buildingsfile']}[/yellow]")
             if nbfile==len(GlobKey)-1: sys.exit()
             else: continue
         #check of the building to run
@@ -493,13 +509,19 @@ def CreatePool2Launch(BldIDs,GlobKey,IDKeys,PassBldObject,RefBuildNum,RefDist,Co
         Id, BuildIdKey = BldFct.getDBValue(DataBaseInput['Build'][0].properties, IDKeys)
         if BuildIdKey:
             IdKey = BuildIdKey
-        print('[Prep. Info] Buildings will be considered with ID key : '+IdKey )
+        console.print(
+            f"[bold cyan][Prep. Info][/bold cyan] "
+            f"Buildings will be considered with ID key: [green]{IdKey}[/green]")
         ReducedArea = False
         if type(RefBuildNum)==int:
             if RefBuildNum > len(DataBaseInput['Build']):
-                print('###  INPUT ERROR ### ')
-                print('/!\ RefBuildNum is greater than the number of object in the input GeoJson file...')
-                print('/!\ Please, check you inputs.')
+                console.print(
+                    Panel(
+                        "RefBuildNum exceeds the number of objects "
+                        "in the input GeoJSON file.\n\n"
+                        "[yellow]Please check your inputs.[/yellow]",
+                        title="[bold red]✗ INPUT ERROR[/bold red]",
+                        border_style="red"))
                 sys.exit()
             ReducedArea = True
             ref = DataBaseInput['Build'][RefBuildNum].geometry.centroid
@@ -527,10 +549,20 @@ def CreatePool2Launch(BldIDs,GlobKey,IDKeys,PassBldObject,RefBuildNum,RefDist,Co
                     AllBldIDs.append(Bld.properties[IdKey])
                 except: pass
         if not Pool2Launch:
-            print('###  INPUT ERROR ### ')
-            print('/!\ None of the building BldID were found in the input GeoJson file...')
-            print('/!\ Please, check you inputs.')
+            console.print(
+                Panel(
+                    "None of the specified building IDs (BldID) "
+                    "were found in the input GeoJSON file.\n\n"
+                    "[yellow]Please check your inputs.[/yellow]",
+                    title="[bold red]✗ INPUT ERROR[/bold red]",
+                    border_style="red"))
             sys.exit()
-        Pool2Launch[idx]['TotBld_and_Origin'] = str(len(Pool2Launch)-idx) +' buildings will be considered from '+os.path.basename(keyPath['Buildingsfile'])
-        print('[Prep. Info] '+ str(len(Pool2Launch)-idx) +' buildings will be considered out of '+str(bldNum+1)+' in the input file ')
+        Pool2Launch[idx]['TotBld_and_Origin'] = f"[bold yellow]{len(Pool2Launch) - idx}[/bold yellow] buildings "\
+                                                f"will be considered from "\
+                                                f"[yellow]{os.path.basename(keyPath['Buildingsfile'])}[/yellow]"
+        console.print(
+            f"[bold cyan][Prep. Info][/bold cyan] "
+            f"[bold yellow]{len(Pool2Launch) - idx}[/bold yellow] buildings "
+            f"will be considered out of [bold yellow]{bldNum + 1}[/bold yellow] "
+            f"in the input file.")
     return Pool2Launch,NewUUIDList,DataBaseInput if PassBldObject else [],IdKey, AllBldIDs
